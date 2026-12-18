@@ -1,43 +1,56 @@
-"""Write the midnight-fridge one-liner for the grader.
+"""Emit the one-liner this entry stakes its midnight on.
 
-The scene: the quiet, guilty precision of opening the fridge at
-midnight, staged like a heist — except the thing being stolen is a
-decision the narrator made hours earlier at dinner.
+Premise, kept deliberately small: the fridge door opens with the
+care of a safe being cracked, and the loot turns out to be a
+resolution the narrator swore to only a few hours earlier.
 """
 
 import os
+import sys
 from pathlib import Path
 
-LINE = (
+# The whole entry. One sentence, comfortably inside the length cap,
+# with the turn saved for the final clause.
+SENTENCE = (
     "I opened the fridge at midnight like a burglar cracking a safe, "
     "except the only thing I was stealing was a decision I'd made "
     "at dinner."
 )
 
-
-def check(line):
-    """The gate wants 1-280 characters of UTF-8 on a single line."""
-    if not 1 <= len(line) <= 280:
-        raise ValueError(f"line is {len(line)} characters, gate allows 1-280")
-    if "\n" in line or line != line.strip():
-        raise ValueError("line must be one trimmed line, no newlines")
-    # The brief asks for one sentence: exactly one full stop, at the end.
-    if not line.endswith(".") or line.count(".") != 1:
-        raise ValueError("line must be a single sentence ending in a full stop")
-    return line
+MAX_CHARS = 280
 
 
-def main():
-    line = check(LINE)
-    out_dir = Path(os.environ.get("MAKEFUN_OUTPUT_DIR", "/output"))
-    out_dir.mkdir(parents=True, exist_ok=True)
-    target = out_dir / "entry.txt"
-    target.write_text(line, encoding="utf-8")
-    if target.read_text(encoding="utf-8") != line:
-        raise ValueError("the written copy differs from the line")
-    print(f"midnight heist: wrote {target} ({len(line)} characters)")
+def validate(sentence: str) -> str:
+    """Refuse anything the gate would refuse, before writing a byte."""
+    if not sentence or sentence != sentence.strip():
+        raise ValueError("the sentence must be present and trimmed")
+    if len(sentence) > MAX_CHARS:
+        raise ValueError(f"{len(sentence)} characters exceeds {MAX_CHARS}")
+    if "\n" in sentence or "\r" in sentence:
+        raise ValueError("the sentence must stay on one line")
+    if sentence.count(".") != 1 or not sentence.endswith("."):
+        raise ValueError("exactly one full stop, and it closes the line")
+    return sentence
+
+
+def destination() -> Path:
+    """Where the grader expects the text: entry.txt in the output dir."""
+    folder = Path(os.environ.get("MAKEFUN_OUTPUT_DIR", "/output"))
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder / "entry.txt"
+
+
+def main() -> int:
+    sentence = validate(SENTENCE)
+    target = destination()
+    target.write_text(sentence, encoding="utf-8")
+    # Read it back: a silent short write would sink the entry.
+    if target.read_text(encoding="utf-8") != sentence:
+        raise RuntimeError("the file on disk differs from the sentence")
+    words = len(sentence.split())
+    print(f"wrote {len(sentence)} characters ({words} words) to {target}")
     return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    sys.exit(main())
